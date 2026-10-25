@@ -77,6 +77,29 @@ describe('Husky hooks', () => {
     expect(pkg.scripts['check:all']).toMatch(/npm run knip/);
   });
 
+  // The accessibility checks only earn their keep if the push gate runs them —
+  // the same reasoning as knip above, and the same pattern #127 was filed
+  // about. This repo is a WCAG-conformant consent banner: test/accessibility.test.js
+  // and test/accessibility-e2e.test.js existed and were good, and `test:a11y`
+  // (the Playwright run over the rendered banner) sat outside check:all, so it
+  // executed only when someone remembered the command. `npm test` does not
+  // cover it: that is the unit runner, and these are Playwright specs with
+  // their own config.
+  it('runs the accessibility suite inside the push gate', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.scripts['test:a11y']).toBeDefined();
+    expect(pkg.scripts['check:all']).toMatch(/npm run test:a11y/);
+  });
+
+  // The UCDL cases are the other half: validate:usecases checks that the
+  // .uc.yaml cases in docs/usecases are well-formed, so a case broken by an
+  // edit is caught at push rather than the next time someone runs the runner.
+  it('validates the UCDL use cases inside the push gate', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.scripts['validate:usecases']).toBeDefined();
+    expect(pkg.scripts['check:all']).toMatch(/npm run validate:usecases/);
+  });
+
   it('keeps a knip configuration for the gate to read', () => {
     const configPath = path.join(__dirname, '..', 'knip.json');
     expect(fs.existsSync(configPath)).toBe(true);
