@@ -68,6 +68,15 @@ describe('Husky hooks', () => {
     expect(pkg.scripts['check:all']).toMatch(/npm test/);
   });
 
+  // The fleet secret gate must run first, so no earlier `exit` can skip it,
+  // and it must receive the refs git hands the hook on stdin.
+  it('runs the fleet secret gate before the check suite', () => {
+    const commands = hookCommands('pre-push').join('\n');
+    const gate = commands.indexOf('push_refs | "$FLEET_SECRET_GATE" "$@" || exit 1');
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(commands.indexOf('npm run check:all'));
+  });
+
   // knip only earns its keep if the push gate runs it. Added by hand and left
   // out of check:all, it becomes another configured-but-unexecuted check of the
   // kind #127 was filed about. See https://github.com/AFixt/cookie-banner/issues/126.
