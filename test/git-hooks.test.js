@@ -68,6 +68,15 @@ describe('Husky hooks', () => {
     expect(pkg.scripts['check:all']).toMatch(/npm test/);
   });
 
+  // The fleet secret gate must run first, so no earlier `exit` can skip it,
+  // and it must receive the refs git hands the hook on stdin.
+  it('runs the fleet secret gate before the check suite', () => {
+    const commands = hookCommands('pre-push').join('\n');
+    const gate = commands.indexOf('push_refs | "$FLEET_SECRET_GATE" "$@" || exit 1');
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(commands.indexOf('npm run check:all'));
+  });
+
   // knip only earns its keep if the push gate runs it. Added by hand and left
   // out of check:all, it becomes another configured-but-unexecuted check of the
   // kind #127 was filed about. See https://github.com/AFixt/cookie-banner/issues/126.
@@ -75,6 +84,42 @@ describe('Husky hooks', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
     expect(pkg.scripts.knip).toBeDefined();
     expect(pkg.scripts['check:all']).toMatch(/npm run knip/);
+  });
+
+  // The accessibility checks only earn their keep if the push gate runs them —
+  // the same reasoning as knip above, and the same pattern #127 was filed
+  // about. This repo is a WCAG-conformant consent banner: test/accessibility.test.js
+  // and test/accessibility-e2e.test.js existed and were good, and `test:a11y`
+  // (the Playwright run over the rendered banner) sat outside check:all, so it
+  // executed only when someone remembered the command. `npm test` does not
+  // cover it: that is the unit runner, and these are Playwright specs with
+  // their own config.
+  it('runs the accessibility suite inside the push gate', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.scripts['test:a11y']).toBeDefined();
+    expect(pkg.scripts['check:all']).toMatch(/npm run test:a11y/);
+  });
+
+  // test:a11y scans the built banner in dist/, which is gitignored, and the
+  // built-output guards in the unit suite skip when dist/ is absent. So the
+  // build must come before both, as it does in ci.yml; without it every a11y
+  // case times out on a clean checkout.
+  it('builds the bundle before the tests that read dist/', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    const steps = pkg.scripts['check:all'].split('&&').map(step => step.trim());
+    const build = steps.indexOf('npm run build');
+    expect(build).toBeGreaterThan(-1);
+    expect(build).toBeLessThan(steps.indexOf('npm test'));
+    expect(build).toBeLessThan(steps.indexOf('npm run test:a11y'));
+  });
+
+  // The UCDL cases are the other half: validate:usecases checks that the
+  // .uc.yaml cases in docs/usecases are well-formed, so a case broken by an
+  // edit is caught at push rather than the next time someone runs the runner.
+  it('validates the UCDL use cases inside the push gate', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.scripts['validate:usecases']).toBeDefined();
+    expect(pkg.scripts['check:all']).toMatch(/npm run validate:usecases/);
   });
 
   it('keeps a knip configuration for the gate to read', () => {
