@@ -100,6 +100,19 @@ describe('Husky hooks', () => {
     expect(pkg.scripts['check:all']).toMatch(/npm run test:a11y/);
   });
 
+  // test:a11y scans the built banner in dist/, which is gitignored, and the
+  // built-output guards in the unit suite skip when dist/ is absent. So the
+  // build must come before both, as it does in ci.yml; without it every a11y
+  // case times out on a clean checkout.
+  it('builds the bundle before the tests that read dist/', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    const steps = pkg.scripts['check:all'].split('&&').map(step => step.trim());
+    const build = steps.indexOf('npm run build');
+    expect(build).toBeGreaterThan(-1);
+    expect(build).toBeLessThan(steps.indexOf('npm test'));
+    expect(build).toBeLessThan(steps.indexOf('npm run test:a11y'));
+  });
+
   // The UCDL cases are the other half: validate:usecases checks that the
   // .uc.yaml cases in docs/usecases are well-formed, so a case broken by an
   // edit is caught at push rather than the next time someone runs the runner.
