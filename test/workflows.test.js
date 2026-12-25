@@ -184,6 +184,20 @@ describe('npm authentication', () => {
   );
 });
 
+// `npm audit` reads the lockfile, so the job needs no install. An install would
+// stop it on the private @afixt packages before it audits anything (#158).
+describe('security.yml NPM Audit job', () => {
+  it('audits without installing dependencies', () => {
+    const contents = workflow('security.yml');
+    const job = contents.slice(
+      contents.indexOf('\n  npm-audit:'),
+      contents.indexOf('\n  owasp-dependency-check:')
+    );
+    expect(job).toMatch(/run: npm run security:check/);
+    expect(job).not.toMatch(/run: npm (ci|install)/);
+  });
+});
+
 describe('no scheduled workflows (issue #103)', () => {
   // Policy: no regularly scheduled GitHub Action, ever. A timer-triggered
   // check reports failures against no particular change and gets ignored;
