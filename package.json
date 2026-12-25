@@ -89,11 +89,10 @@
     "node": ">=22.0.0"
   },
   "allowScripts": {
-    "puppeteer@25.16.0": true,
+    "puppeteer@25.19.0": true,
     "@parcel/watcher": false,
     "fsevents": false,
-    "tesseract.js": false,
-    "unrs-resolver": false
+    "tesseract.js": false
   },
   "browserslist": [
     "> 1%",
