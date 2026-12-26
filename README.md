@@ -387,9 +387,10 @@ Supports all modern browsers, including:
 ## Development
 
 `npm ci` and `npm install` in this repository need npm access to AFixt's private
-`@afixt` packages: the accessibility tests and the use case validator are
-development dependencies that are not published publicly. Without that access
-the install fails with an `E404`. Using the published package is not affected.
+`@afixt` packages. The accessibility tests and the use case validation use them
+as development dependencies, and they are not published publicly. Without that
+access the install fails with an `E404`. Using the published package is not
+affected.
 
 ```bash
 # Use the pinned Node version (matches CI)
